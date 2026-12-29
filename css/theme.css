@@ -259,7 +259,7 @@ html, body {
   min-height: 100dvh;
   width: 100%;
   max-width: 100vw;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 .desktop-sidebar {
   display: none;
@@ -283,7 +283,7 @@ html, body {
     align-items: center;
     width: 82px;
     flex-shrink: 0;
-    background: transparent;
+    background: var(--paper-elevated);
     border-right: var(--border-sketch);
     padding: 14px 6px;
     position: sticky;
@@ -323,7 +323,7 @@ html, body {
     flex-direction: column;
     width: 242px;
     flex-shrink: 0;
-    background: transparent;
+    background: var(--paper-elevated);
     border-right: var(--border-sketch);
     padding: 20px 14px;
     position: sticky;
@@ -1001,4 +1001,148 @@ body.dark-notebook .note-card-blue   { background: #1A2F42 !important; color: va
   font-weight: 700;
   background: var(--paper-bg, #FFFDF7);
   color: var(--ink, #1E1E24);
+}
+
+/* Custom Sketch Select Dropdown (Menggantikan Popup Select Bawaan Browser) */
+select.sketch-input {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 36px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231E1E24' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+}
+body.dark-notebook select.sketch-input,
+[data-theme="dark"] select.sketch-input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23F4F1EA' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+}
+.uwang-sel-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 20, 24, 0.55);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999999;
+  padding: 16px;
+}
+.uwang-sel-card {
+  width: 100%;
+  max-width: 340px;
+  max-height: 75vh;
+  background: var(--paper-elevated, var(--paper-bg, #FFFDF7));
+  color: var(--ink, #1E1E24);
+  border: 2.5px solid var(--ink, #1E1E24);
+  border-radius: 18px;
+  box-shadow: 6px 6px 0 var(--ink, #1E1E24);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: uwangDpPop 0.14s ease-out;
+}
+.uwang-sel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1.5px dashed var(--line-color, rgba(30,30,36,0.22));
+}
+.uwang-sel-title {
+  font-weight: 900;
+  font-size: 1.1rem;
+}
+.uwang-sel-list {
+  display: grid;
+  gap: 6px;
+  overflow-y: auto;
+  padding: 2px 2px 4px;
+  max-height: 56vh;
+}
+.uwang-sel-opt {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--ink, #1E1E24);
+  background: var(--paper-bg, #FFFDF7);
+  color: var(--ink, #1E1E24);
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+.uwang-sel-opt:hover {
+  background: var(--stabilo-soft, rgba(255, 230, 77, 0.35));
+}
+.uwang-sel-opt.is-selected {
+  background: var(--stabilo, #FFE64D);
+  color: #1E1E24;
+  box-shadow: 2px 2px 0 var(--ink, #1E1E24);
+  font-weight: 900;
+}
+.uwang-sel-opt:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.uwang-sel-check {
+  font-weight: 900;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+/* Sidebar Footer Rapi (2 baris seimbang di bawah sidebar sticky) */
+.sidebar-version-text {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--line-color);
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* Watermark Tuan Krabs samar di seluruh pop-up/modal (tidak menghalangi klik/teks) */
+.uwang-modal-card,
+.uwang-dp-card,
+.uwang-sel-card {
+  position: relative;
+  overflow: hidden;
+}
+.uwang-modal-card::before,
+.uwang-dp-card::before,
+.uwang-sel-card::before {
+  content: "";
+  position: absolute;
+  right: -12px;
+  bottom: -10px;
+  width: 138px;
+  height: 138px;
+  background-image: var(--uwang-krabs-wm, none);
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: right bottom;
+  opacity: 0.08;
+  pointer-events: none;
+  z-index: 0;
+}
+.uwang-dp-card::before,
+.uwang-sel-card::before {
+  width: 112px;
+  height: 112px;
+  opacity: 0.07;
+}
+.uwang-modal-card > *,
+.uwang-dp-card > *,
+.uwang-sel-card > * {
+  position: relative;
+  z-index: 1;
 }
