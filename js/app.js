@@ -25,7 +25,7 @@
   let authCheckTimedOut = false;
   let previewUnlocked = false;
   let adminRequestsCache = [];
-  let APP_VERSION = 'v1.1.29';
+  let APP_VERSION = 'v1.1.32';
   window.Uwang = window.Uwang || {};
   window.Uwang.APP_VERSION = APP_VERSION;
   let deferredInstallPrompt = null;
@@ -253,8 +253,85 @@
     }
 
     backdrop.onclick = (e) => { if (e.target === backdrop) close(); };
+    try { selectEl.blur(); } catch (_) {}
     document.body.appendChild(backdrop);
     renderCal();
+  }
+
+
+  function getSelectLabelText(selectEl) {
+    if (!selectEl) return 'Pilih Opsi';
+    if (selectEl.getAttribute('aria-label')) return selectEl.getAttribute('aria-label');
+    const prev = selectEl.previousElementSibling;
+    if (prev && prev.tagName === 'LABEL' && prev.textContent.trim()) return prev.textContent.trim();
+    const wrap = selectEl.closest('div');
+    if (wrap) {
+      const lbl = wrap.querySelector('label');
+      if (lbl && lbl.textContent.trim()) return lbl.textContent.trim();
+    }
+    return 'Pilih Opsi';
+  }
+
+  function openSketchSelect(selectEl) {
+    if (!selectEl || selectEl.disabled) return;
+    const existing = document.querySelector('.uwang-sel-backdrop');
+    if (existing) existing.remove();
+
+    const title = getSelectLabelText(selectEl);
+    const options = Array.from(selectEl.options || []);
+    const currentVal = selectEl.value;
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'uwang-sel-backdrop';
+    backdrop.innerHTML = `
+      <div class="uwang-sel-card" role="dialog" aria-label="${esc(title)}">
+        <div class="uwang-sel-head">
+          <div class="uwang-sel-title font-hand">${esc(title)}</div>
+          <button type="button" class="sketch-btn" data-sel-close="1" style="min-height:32px; padding:3px 10px;">✕</button>
+        </div>
+        <div class="uwang-sel-list">
+          ${options.map((opt, idx) => {
+            const isSel = opt.value === currentVal;
+            return `<button type="button" class="uwang-sel-opt ${isSel ? 'is-selected' : ''}" data-sel-idx="${idx}" ${opt.disabled ? 'disabled' : ''}>
+              <span>${esc(opt.textContent || opt.label || opt.value)}</span>
+              ${isSel ? '<span class="uwang-sel-check">✓</span>' : ''}
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+
+    function onSelKey(e) {
+      if (e.key === 'Escape') close();
+    }
+    function close() {
+      document.removeEventListener('keydown', onSelKey);
+      backdrop.remove();
+    }
+    document.addEventListener('keydown', onSelKey);
+
+    backdrop.onclick = (e) => { if (e.target === backdrop) close(); };
+    backdrop.querySelector('[data-sel-close]').onclick = close;
+    backdrop.querySelectorAll('.uwang-sel-opt').forEach((btn) => {
+      btn.onclick = () => {
+        const idx = Number(btn.getAttribute('data-sel-idx'));
+        const chosen = options[idx];
+        if (!chosen || chosen.disabled) return;
+        const changed = selectEl.value !== chosen.value;
+        selectEl.value = chosen.value;
+        close();
+        if (changed) {
+          selectEl.dispatchEvent(new Event('input', { bubbles: true }));
+          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      };
+    });
+
+    document.body.appendChild(backdrop);
+    const activeBtn = backdrop.querySelector('.uwang-sel-opt.is-selected');
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   function renderPinDots() {
@@ -3078,26 +3155,27 @@
         const mRes = await fetch('./manifest.json', { cache: 'no-cache' });
         if (mRes && mRes.ok) {
           const mJson = await mRes.json();
-          const lmRaw = mRes.headers.get('last-modified') || document.lastModified;
-          let stamp = '';
-          if (lmRaw) {
-            const d = new Date(lmRaw);
-            if (!isNaN(d.getTime())) {
-              const tgl = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
-              const jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
-              stamp = ` • ${tgl} ${jam}`;
-            }
-          }
           if (mJson && mJson.version) {
-            APP_VERSION = 'v' + String(mJson.version).replace(/^v/i, '') + stamp;
+            APP_VERSION = 'v' + String(mJson.version).replace(/^v/i, '');
             window.Uwang.APP_VERSION = APP_VERSION;
           }
         }
       } catch (_) {}
     }
+    const _curYr = new Date().getFullYear();
     document.querySelectorAll('.app-version-text').forEach((el) => {
-      el.innerHTML = `${APP_VERSION} &bull; &copy; ${new Date().getFullYear()} Uwang Harianku`;
+      if (el.classList.contains('sidebar-version-text')) {
+        el.innerHTML = `<div style="font-weight:800; color:var(--ink);">${APP_VERSION}</div><div>&copy; ${_curYr} Uwang Harianku</div>`;
+      } else {
+        el.innerHTML = `${APP_VERSION} &bull; &copy; ${_curYr} Uwang Harianku`;
+      }
     });
+    if (window.Uwang.Mascot && typeof window.Uwang.Mascot.getKrabsDataUri === 'function') {
+      try {
+        const wmUri = window.Uwang.Mascot.getKrabsDataUri('rich');
+        if (wmUri) document.documentElement.style.setProperty('--uwang-krabs-wm', `url("${wmUri}")`);
+      } catch (_) {}
+    }
     state = await window.Uwang.DB.loadState();
     window.Uwang.AppState = state;
     updateThemeAndScroll();
@@ -3204,6 +3282,25 @@
             target.dispatchEvent(new Event('input', { bubbles: true }));
           }
         });
+      }
+    }, true);
+
+    function handleGlobalSelectOpen(e) {
+      const target = e.target && e.target.closest ? e.target.closest('select') : null;
+      if (target && !target.disabled && !target.multiple && target.size <= 1) {
+        e.preventDefault();
+        if (!document.querySelector('.uwang-sel-backdrop')) openSketchSelect(target);
+      }
+    }
+    document.addEventListener('mousedown', handleGlobalSelectOpen, true);
+    document.addEventListener('click', handleGlobalSelectOpen, true);
+    document.addEventListener('keydown', (e) => {
+      const target = e.target;
+      if (target && target.tagName === 'SELECT' && !target.disabled && !target.multiple && target.size <= 1) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          openSketchSelect(target);
+        }
       }
     }, true);
 
