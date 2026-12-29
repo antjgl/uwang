@@ -25,7 +25,7 @@
   let authCheckTimedOut = false;
   let previewUnlocked = false;
   let adminRequestsCache = [];
-  let APP_VERSION = 'v1.1.32';
+  let APP_VERSION = 'v1.1.33';
   window.Uwang = window.Uwang || {};
   window.Uwang.APP_VERSION = APP_VERSION;
   let deferredInstallPrompt = null;

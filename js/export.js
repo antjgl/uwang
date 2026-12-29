@@ -101,9 +101,17 @@
       })
     ]);
 
+    const topCats = Object.entries(summary.byCategory || {})
+      .map(([cid, amt]) => {
+        const catObj = (state.categories || []).find((c) => c.id === cid);
+        return { name: catObj ? catObj.name : 'Lainnya', amount: amt };
+      })
+      .filter((x) => x.amount > 0)
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5);
     const W = 900;
-    const extraH = Math.max(0, walletsToShow.length - 8) * 46;
-    const H = 1200 + extraH;
+    const topCatBlockH = topCats.length > 0 ? (96 + topCats.length * 52) : 0;
+    const H = Math.max(1140, 885 + walletsToShow.length * 46 + topCatBlockH);
     const canvas = document.createElement('canvas');
     canvas.width = W * SCALE;
     canvas.height = H * SCALE;
@@ -132,7 +140,7 @@
 
     if (krabsImg) {
       ctx.save();
-      ctx.globalAlpha = 0.085;
+      ctx.globalAlpha = 0.12;
       const wmSize = 390;
       ctx.drawImage(krabsImg, (W - wmSize) / 2 + 12, (H - wmSize) / 2 - 20, wmSize, wmSize);
       ctx.restore();
@@ -161,25 +169,75 @@
     ctx.fillStyle = '#5C5952';
     ctx.font = 'bold 22px sans-serif';
     ctx.fillText('TOTAL ASET SAAT INI', 130, 218);
-    ctx.fillStyle = '#FFE64D';
-    ctx.fillRect(128, 232, 380, 48);
-    ctx.fillStyle = '#1E1E24';
+    const totalAssetStr = fin.formatRupiah(totalAsset, false);
     ctx.font = 'bold 42px sans-serif';
-    ctx.fillText(fin.formatRupiah(totalAsset, false), 134, 270);
+    const assetTextW = Math.min(W - 220, ctx.measureText(totalAssetStr).width + 24);
+    ctx.fillStyle = '#FFE64D';
+    ctx.fillRect(128, 232, assetTextW, 48);
+    ctx.fillStyle = '#1E1E24';
+    ctx.fillText(totalAssetStr, 138, 270);
 
-    let y = 360;
+    const netFlow = (summary.income || 0) - (summary.expense || 0);
+    const savePct = summary.income > 0 ? Math.round((netFlow / summary.income) * 100) : 0;
+    const txCount = Array.isArray(summary.list) ? summary.list.length : 0;
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillStyle = '#5C5952';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${txCount} transaksi bulan ini`, W - 82, 218);
+    ctx.fillStyle = netFlow >= 0 ? '#2A9D8F' : '#E63946';
+    ctx.fillText(`Rasio Hemat: ${savePct}%`, W - 82, 264);
+    ctx.textAlign = 'left';
+
+    let y = 362;
     const rows = [
       ['Total Pemasukan', fin.formatRupiah(summary.income, false), '#2A9D8F'],
       ['Total Pengeluaran', fin.formatRupiah(summary.expense, false), '#E63946'],
-      ['Total Saving / Tabungan', fin.formatRupiah(summary.saving, false), '#3A86FF']
+      ['Total Saving / Tabungan', fin.formatRupiah(summary.saving, false), '#3A86FF'],
+      ['Selisih Arus Kas', `${netFlow >= 0 ? '+' : ''}${fin.formatRupiah(netFlow, false)}`, netFlow >= 0 ? '#2A9D8F' : '#E63946']
     ];
     for (const [label, val, col] of rows) {
       ctx.fillStyle = '#1E1E24';
       ctx.font = 'bold 26px sans-serif';
       ctx.fillText(label, 110, y);
       ctx.fillStyle = col;
-      ctx.fillText(val, 520, y);
-      y += 54;
+      ctx.textAlign = 'right';
+      ctx.fillText(val, W - 64, y);
+      ctx.textAlign = 'left';
+      y += 50;
+    }
+
+    if (topCats.length > 0) {
+      y += 6;
+      ctx.setLineDash([10, 8]);
+      ctx.strokeStyle = '#1E1E24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(105, y);
+      ctx.lineTo(W - 60, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      y += 44;
+      ctx.fillStyle = '#1E1E24';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.fillText('Top Pengeluaran per Kategori:', 110, y);
+      y += 42;
+      const totalExpForPct = Math.max(1, summary.expense || topCats.reduce((s, c) => s + c.amount, 0));
+      topCats.forEach((tc) => {
+        const pct = Math.min(100, Math.round((tc.amount / totalExpForPct) * 100));
+        ctx.fillStyle = '#1E1E24';
+        ctx.font = '23px sans-serif';
+        ctx.fillText(`${tc.name} (${pct}%)`, 114, y);
+        ctx.font = 'bold 23px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(fin.formatRupiah(tc.amount, false), W - 64, y);
+        ctx.textAlign = 'left';
+        // Mini bar
+        ctx.fillStyle = '#EDE6D0';
+        ctx.fillRect(114, y + 10, W - 180, 10);
+        ctx.fillStyle = '#E63946';
+        ctx.fillRect(114, y + 10, Math.max(8, Math.round(((W - 180) * pct) / 100)), 10);
+        y += 52;
+      });
     }
 
     ctx.setLineDash([10, 8]);
@@ -208,7 +266,9 @@
       ctx.font = '24px sans-serif';
       ctx.fillText(w.name, 158, y);
       ctx.font = 'bold 24px sans-serif';
-      ctx.fillText(fin.formatRupiah(w.balance, false), 520, y);
+      ctx.textAlign = 'right';
+      ctx.fillText(fin.formatRupiah(w.balance, false), W - 64, y);
+      ctx.textAlign = 'left';
       y += 46;
     });
 
