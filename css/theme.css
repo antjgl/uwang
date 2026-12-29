@@ -62,7 +62,6 @@ html, body {
 @media (min-width: 640px) {
   html, body {
     background-image:
-      linear-gradient(90deg, transparent 0, transparent 42px, var(--margin-pink) 42px, var(--margin-pink) 44px, transparent 44px),
       repeating-linear-gradient(to bottom, transparent 0, transparent 31px, var(--line-color) 31px, var(--line-color) 32px);
   }
 }
@@ -283,11 +282,14 @@ html, body {
     align-items: center;
     width: 82px;
     flex-shrink: 0;
-    background: var(--paper-elevated);
+    background-color: var(--paper);
+    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, var(--line-color) 31px, var(--line-color) 32px);
     border-right: var(--border-sketch);
     padding: 14px 6px;
-    position: sticky;
+    position: fixed;
     top: 0;
+    left: 0;
+    bottom: 0;
     height: 100dvh;
     overflow-y: auto;
     z-index: 30;
@@ -309,6 +311,8 @@ html, body {
     text-align: center !important;
   }
   .main-workspace {
+    margin-left: 82px;
+    width: calc(100% - 82px);
     padding: 18px 54px 40px 20px;
   }
   .mobile-floating-nav {
@@ -323,16 +327,21 @@ html, body {
     flex-direction: column;
     width: 242px;
     flex-shrink: 0;
-    background: var(--paper-elevated);
+    background-color: var(--paper);
+    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, var(--line-color) 31px, var(--line-color) 32px);
     border-right: var(--border-sketch);
     padding: 20px 14px;
-    position: sticky;
+    position: fixed;
     top: 0;
+    left: 0;
+    bottom: 0;
     height: 100dvh;
     overflow-y: auto;
     z-index: 30;
   }
   .main-workspace {
+    margin-left: 242px;
+    width: calc(100% - 242px);
     padding: 22px 58px 48px 30px;
   }
   .mobile-floating-nav {
@@ -1122,23 +1131,24 @@ body.dark-notebook select.sketch-input,
 .uwang-sel-card::before {
   content: "";
   position: absolute;
-  right: -12px;
-  bottom: -10px;
-  width: 138px;
-  height: 138px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 240px;
+  height: 240px;
   background-image: var(--uwang-krabs-wm, none);
   background-size: contain;
   background-repeat: no-repeat;
-  background-position: right bottom;
-  opacity: 0.08;
+  background-position: center;
+  opacity: 0.14;
   pointer-events: none;
   z-index: 0;
 }
 .uwang-dp-card::before,
 .uwang-sel-card::before {
-  width: 112px;
-  height: 112px;
-  opacity: 0.07;
+  width: 185px;
+  height: 185px;
+  opacity: 0.13;
 }
 .uwang-modal-card > *,
 .uwang-dp-card > *,
