@@ -96,8 +96,46 @@
     return (state.wallets || []).reduce((sum, w) => sum + (Number(w.balance) || 0), 0);
   }
 
+  const SHORT_MONTHS = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  function fmtIsoDate(y, m, d) {
+    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+  function fmtShortLabel(iso) {
+    const [, m, d] = String(iso).split('-').map(Number);
+    return `${d} ${SHORT_MONTHS[(m || 1) - 1] || ''}`;
+  }
+
+  function getPeriodRange(state, yearMonth) {
+    const [yr, mo] = String(yearMonth).split('-').map(Number);
+    const daysInCurr = new Date(yr, mo, 0).getDate();
+    const prof = (state && state.profile) || {};
+    const mode = prof.periodMode === 'payday' ? 'payday' : 'calendar';
+    const targetDay = Math.min(31, Math.max(1, Number(prof.paydayDay) || 25));
+
+    if (mode === 'payday' && !prof.paydayEndOfMonth && targetDay >= 2) {
+      const prevM = mo === 1 ? 12 : mo - 1;
+      const prevY = mo === 1 ? yr - 1 : yr;
+      const daysInPrev = new Date(prevY, prevM, 0).getDate();
+      const startDay = Math.min(targetDay, daysInPrev);
+      const endDay = Math.min(targetDay, daysInCurr) - 1;
+      let start = fmtIsoDate(prevY, prevM, startDay);
+      let end = endDay >= 1
+        ? fmtIsoDate(yr, mo, endDay)
+        : fmtIsoDate(prevY, prevM, daysInPrev);
+      const label = `${fmtShortLabel(start)} – ${fmtShortLabel(end)}`;
+      return { start, end, label, mode: 'payday' };
+    }
+    const start = fmtIsoDate(yr, mo, 1);
+    const end = fmtIsoDate(yr, mo, daysInCurr);
+    return { start, end, label: `${fmtShortLabel(start)} – ${fmtShortLabel(end)}`, mode: 'calendar' };
+  }
+
   function getMonthTransactions(state, yearMonth) {
-    return (state.transactions || []).filter((t) => (t.date || '').startsWith(yearMonth));
+    const { start, end } = getPeriodRange(state, yearMonth);
+    return (state.transactions || []).filter((t) => {
+      const d = (t.date || '').slice(0, 10);
+      return d >= start && d <= end;
+    });
   }
 
   function getMonthlySummary(state, yearMonth) {
@@ -121,9 +159,39 @@
   }
 
   function getDailySeries(state, yearMonth) {
+    const range = getPeriodRange(state, yearMonth);
+    const list = getMonthTransactions(state, yearMonth);
+    if (range.mode === 'payday') {
+      const [sy, sm, sd] = range.start.split('-').map(Number);
+      const [ey, em, ed] = range.end.split('-').map(Number);
+      const sDate = new Date(sy, sm - 1, sd);
+      const eDate = new Date(ey, em - 1, ed);
+      const totalDays = Math.max(1, Math.round((eDate - sDate) / 86400000) + 1);
+      const step = Math.max(1, Math.ceil(totalDays / 6));
+      const buckets = [];
+      for (let i = 0; i < totalDays; i += step) {
+        const bs = new Date(sDate.getFullYear(), sDate.getMonth(), sDate.getDate() + i);
+        const beIdx = Math.min(totalDays - 1, i + step - 1);
+        const be = new Date(sDate.getFullYear(), sDate.getMonth(), sDate.getDate() + beIdx);
+        const startIso = fmtIsoDate(bs.getFullYear(), bs.getMonth() + 1, bs.getDate());
+        const endIso = fmtIsoDate(be.getFullYear(), be.getMonth() + 1, be.getDate());
+        const lbl = `${bs.getDate()}-${be.getDate()}`;
+        let income = 0, expense = 0, saving = 0;
+        for (const tx of list) {
+          const d = (tx.date || '').slice(0, 10);
+          if (d >= startIso && d <= endIso) {
+            const amt = Number(tx.amount) || 0;
+            if (tx.type === 'income') income += amt;
+            else if (tx.type === 'expense') expense += amt;
+            else if (tx.type === 'saving') saving += amt;
+          }
+        }
+        buckets.push({ label: lbl, income, expense, saving });
+      }
+      return buckets;
+    }
     const [yr, mo] = yearMonth.split('-').map(Number);
     const daysInMonth = new Date(yr, mo, 0).getDate();
-    const list = getMonthTransactions(state, yearMonth);
     const buckets = [
       { label: '1-5', start: 1, end: 5 },
       { label: '6-10', start: 6, end: 10 },
@@ -440,6 +508,7 @@
     formatCompact,
     evalMiniCalc,
     getTotalAsset,
+    getPeriodRange,
     getMonthTransactions,
     getMonthlySummary,
     getDailySeries,

@@ -23,6 +23,7 @@
       privacyMode: false,
       paydayDay: 25,
       paydayEndOfMonth: false,
+      periodMode: 'calendar',
       reminderHour: 20
     },
     wallets: [

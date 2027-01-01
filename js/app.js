@@ -10,7 +10,8 @@
   function getLocalDateStr(d = new Date()) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-  let currentYearMonth = getLocalYearMonth();
+  let lastTodayYearMonth = getLocalYearMonth();
+  let currentYearMonth = lastTodayYearMonth;
   let dailyBackupsCache = [];
   let txFilter = 'all';
   let txSearch = '';
@@ -25,7 +26,7 @@
   let authCheckTimedOut = false;
   let previewUnlocked = false;
   let adminRequestsCache = [];
-  let APP_VERSION = 'v1.1.33';
+  let APP_VERSION = 'v1.1.34';
   window.Uwang = window.Uwang || {};
   window.Uwang.APP_VERSION = APP_VERSION;
   let deferredInstallPrompt = null;
@@ -1022,7 +1023,7 @@
 
           <div class="sketch-card anim-stagger-pop" style="padding:18px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-              <h3 class="font-hand" style="margin:0; font-size:1.3rem;">Batas Anggaran Kategori (${currentYearMonth})</h3>
+              <h3 class="font-hand" style="margin:0; font-size:1.3rem;">Batas Anggaran Kategori (${currentYearMonth})${state.profile.periodMode === 'payday' ? ` <span style="font-size:0.85rem; color:var(--ink-muted); font-family:var(--font-body);">(${fin.getPeriodRange(state, currentYearMonth).label})</span>` : ''}</h3>
               <button id="btnAddBudgetCat" class="sketch-btn sketch-btn-primary" style="min-height:34px; padding:4px 11px; font-size:0.84rem;">${ic('plus', 15)} Tambah Kategori</button>
             </div>
             ${expenseCats.map((cat) => {
@@ -1136,7 +1137,7 @@
             <div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <button id="btnPrevMonth" class="month-nav-btn" aria-label="Bulan Sebelumnya">‹</button>
-                <h2 class="font-hand" style="margin:0; font-size:1.5rem;">Laporan Bulanan (${currentYearMonth})</h2>
+                <h2 class="font-hand" style="margin:0; font-size:1.5rem;">Laporan Bulanan (${currentYearMonth})${state.profile.periodMode === 'payday' ? ` <span style="font-size:0.88rem; color:var(--ink-muted); font-family:var(--font-body);">(${fin.getPeriodRange(state, currentYearMonth).label})</span>` : ''}</h2>
                 <button id="btnNextMonth" class="month-nav-btn" aria-label="Bulan Berikutnya">›</button>
               </div>
               <p style="margin:4px 0 0; font-size:0.9rem; color:var(--ink-muted);">Unduh laporan PDF A4 satu halaman atau struk HD PNG.</p>
@@ -1469,6 +1470,17 @@
                 </label>
                 <button id="btnSavePayday" class="sketch-btn">Terapkan</button>
               </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>
+                <strong>Mode Periode Laporan &amp; Anggaran</strong>
+                <div style="font-size:0.82rem; color:var(--ink-muted);">Ikuti bulan kalender (1–akhir bulan) atau siklus tanggal gajian</div>
+              </div>
+              <select id="selPeriodMode" class="sketch-input" style="max-width:230px;">
+                <option value="calendar" ${state.profile.periodMode !== 'payday' ? 'selected' : ''}>Bulan Kalender (1–Akhir)</option>
+                <option value="payday" ${state.profile.periodMode === 'payday' ? 'selected' : ''}>Siklus Gajian (Tgl ${state.profile.paydayDay || 25})</option>
+              </select>
             </div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -3095,6 +3107,17 @@
         state.profile.paydayDay = Math.min(31, Math.max(1, Number($('#inpPaydayDay').value) || 25));
         persistState();
         showToast('Siklus gajian diperbarui!');
+        renderView();
+      };
+    }
+    if ($('#selPeriodMode')) {
+      $('#selPeriodMode').onchange = (e) => {
+        state.profile.periodMode = e.target.value === 'payday' ? 'payday' : 'calendar';
+        persistState();
+        showToast(state.profile.periodMode === 'payday'
+          ? 'Laporan & anggaran mengikuti siklus gajian!'
+          : 'Laporan & anggaran mengikuti bulan kalender!');
+        renderView();
       };
     }
 
@@ -3265,8 +3288,18 @@
     renderView();
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && !$('#pinOverlay').classList.contains('active')) {
-        check24HourReminder();
+      if (document.visibilityState === 'visible') {
+        const nowYm = getLocalYearMonth();
+        if (nowYm !== lastTodayYearMonth) {
+          if (currentYearMonth === lastTodayYearMonth) {
+            currentYearMonth = nowYm;
+            renderView();
+          }
+          lastTodayYearMonth = nowYm;
+        }
+        if (!$('#pinOverlay').classList.contains('active')) {
+          check24HourReminder();
+        }
       }
     });
 
